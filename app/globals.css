@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-fira-sans: "Fira Sans", sans-serif;
+  --font-inter: "Inter", sans-serif;
+  --font-barlow-condensed: "Barlow Condensed", sans-serif;
+}
