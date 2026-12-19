@@ -10,7 +10,6 @@ import {
   Code2,
   ExternalLink,
   FileText,
-  Github,
   Images,
   Layers,
   Maximize2,
@@ -174,7 +173,6 @@ export function ProductDetailModal({
     .filter(Boolean);
 
   const hasDemo = Boolean(proyecto.url_demo && proyecto.url_demo.trim());
-  const hasRepo = Boolean(proyecto.url_repo && proyecto.url_repo.trim());
   const hasYoutube = Boolean(proyecto.url_youtube && proyecto.url_youtube.trim());
 
   const waMessage = `Hola Haminton 👋, estoy viendo tu portafolio Developer Jojama y me interesa el software *${proyecto.titulo}* en la modalidad *${activeLicense.title}* (${formattedPrice}${
@@ -450,22 +448,10 @@ export function ProductDetailModal({
                         Ver Demo Online
                       </a>
                     )}
-                    {hasRepo ? (
-                      <a
-                        href={proyecto.url_repo}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-semibold hover:border-[#F05A37] dark:border-[#23232A] dark:bg-[#0F0F12]"
-                      >
-                        <Github className="h-3.5 w-3.5" />
-                        Ver Repositorio
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs text-[#52525B] dark:border-[#23232A] dark:bg-[#0F0F12] dark:text-[#A1A1AA]">
-                        <Code2 className="h-3.5 w-3.5 text-[#F05A37]" />
-                        Repositorio Privado Comercial
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs text-[#52525B] dark:border-[#23232A] dark:bg-[#0F0F12] dark:text-[#A1A1AA]">
+                      <Code2 className="h-3.5 w-3.5 text-[#F05A37]" />
+                      Repositorio Privado Comercial
+                    </span>
                   </div>
                 </div>
               </div>

@@ -46,7 +46,7 @@ const EMPTY_PROJECT: ProyectoRow = {
   tecnologias: "React, Next.js, Node.js, Supabase",
   caracteristicas: [],
   ideal_para: "",
-  url_repo: "https://github.com/hamintonjair",
+  url_repo: "",
   url_youtube: "",
   precio_saas_cop: 150000,
   precio_instalacion_cop: 950000,

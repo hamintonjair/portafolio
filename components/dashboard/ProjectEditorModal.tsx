@@ -162,7 +162,7 @@ export function ProjectEditorModal({
       tecnologias: form.tecnologias.trim(),
       caracteristicas,
       ideal_para: form.ideal_para.trim(),
-      url_repo: form.url_repo.trim(),
+      url_repo: "",
       url_youtube: form.url_youtube.trim(),
       precio_saas_cop: Math.max(0, Number(form.precio_saas_cop) || 0),
       precio_instalacion_cop: Math.max(
@@ -566,7 +566,7 @@ export function ProjectEditorModal({
           </div>
 
           {/* Enlaces */}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="text-[#52525B] dark:text-[#A1A1AA]">
                 URL Demo
@@ -574,16 +574,6 @@ export function ProjectEditorModal({
               <input
                 value={form.url_demo}
                 onChange={(e) => setForm({ ...form, url_demo: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className="text-[#52525B] dark:text-[#A1A1AA]">
-                URL GitHub
-              </label>
-              <input
-                value={form.url_repo}
-                onChange={(e) => setForm({ ...form, url_repo: e.target.value })}
                 className={inputCls}
               />
             </div>
