@@ -489,20 +489,47 @@ export function ProjectEditorModal({
           {/* Precios */}
           <div className="grid gap-3 rounded-2xl border border-[#E4E4E7] bg-[#F8F8FA] p-4 dark:border-[#23232A] dark:bg-[#141419] sm:grid-cols-3">
             <div>
-              <label className="font-display uppercase text-[#F05A37]">
-                SaaS Mensual (COP)
-              </label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="mb-0 font-display uppercase text-[#F05A37]">
+                  SaaS Mensual (COP)
+                </label>
+                <label className="mb-0 inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                  <input
+                    type="checkbox"
+                    checked={form.precio_saas_cop > 0}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        precio_saas_cop: e.target.checked
+                          ? form.precio_saas_cop > 0
+                            ? form.precio_saas_cop
+                            : 150000
+                          : 0,
+                      })
+                    }
+                    className="h-3.5 w-3.5 rounded accent-[#F05A37]"
+                  />
+                  Activo
+                </label>
+              </div>
               <input
                 type="number"
+                min={0}
+                disabled={form.precio_saas_cop <= 0}
                 value={form.precio_saas_cop}
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    precio_saas_cop: Number(e.target.value) || 0,
+                    precio_saas_cop: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className={`${inputCls} font-display text-base font-bold`}
+                className={`${inputCls} font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-50`}
               />
+              {form.precio_saas_cop <= 0 && (
+                <p className="mt-1 text-[10px] font-medium text-[#71717A]">
+                  Oculto en catálogo (solo venta / instalación)
+                </p>
+              )}
             </div>
             <div>
               <label className="font-display uppercase text-[#F05A37]">

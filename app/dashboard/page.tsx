@@ -657,13 +657,31 @@ export default function DashboardPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 font-display text-sm font-bold">
-                        {formatPrice(p.precio_saas_cop, "COP")}
+                        {p.precio_saas_cop > 0 ? (
+                          formatPrice(p.precio_saas_cop, "COP")
+                        ) : (
+                          <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            No aplica
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-display text-sm font-bold">
-                        {formatPrice(p.precio_instalacion_cop, "COP")}
+                        {p.precio_instalacion_cop > 0 ? (
+                          formatPrice(p.precio_instalacion_cop, "COP")
+                        ) : (
+                          <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            No aplica
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-display text-sm font-bold">
-                        {formatPrice(p.precio_codigo_cop, "COP")}
+                        {p.precio_codigo_cop > 0 ? (
+                          formatPrice(p.precio_codigo_cop, "COP")
+                        ) : (
+                          <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            No aplica
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <button

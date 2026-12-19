@@ -183,6 +183,12 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
       ? p.precio_instalacion_cop
       : p.precio_codigo_cop;
 
+  const resolveCardTier = (p: ProyectoRow, preferred: LicenseTierKey): LicenseTierKey => {
+    if (getTierPrice(p, preferred) > 0) return preferred;
+    const order: LicenseTierKey[] = ["install", "source", "saas"];
+    return order.find((k) => getTierPrice(p, k) > 0) || preferred;
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = proyectos.filter((p) => {
@@ -227,9 +233,17 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
 
     const sorted = [...list];
     if (sortBy === "price_asc") {
-      sorted.sort((a, b) => getTierPrice(a, globalTier) - getTierPrice(b, globalTier));
+      sorted.sort(
+        (a, b) =>
+          getTierPrice(a, resolveCardTier(a, globalTier)) -
+          getTierPrice(b, resolveCardTier(b, globalTier))
+      );
     } else if (sortBy === "price_desc") {
-      sorted.sort((a, b) => getTierPrice(b, globalTier) - getTierPrice(a, globalTier));
+      sorted.sort(
+        (a, b) =>
+          getTierPrice(b, resolveCardTier(b, globalTier)) -
+          getTierPrice(a, resolveCardTier(a, globalTier))
+      );
     } else if (sortBy === "az") {
       sorted.sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
     } else {
@@ -832,8 +846,9 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
           <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
             {filtered.map((p) => {
               const hasDemo = Boolean(p.url_demo && p.url_demo.trim());
+              const cardTier = resolveCardTier(p, globalTier);
               const displayPrice = formatPrice(
-                getTierPrice(p, globalTier),
+                getTierPrice(p, cardTier),
                 currency,
                 perfil.tasa_usd_cop
               );
@@ -962,11 +977,11 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
                       <div className="flex items-baseline justify-between gap-2">
                         <div>
                           <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#52525B] dark:text-[#A1A1AA]">
-                            {LICENSE_DETAILS[globalTier].title}
+                            {LICENSE_DETAILS[cardTier].title}
                           </span>
                           <p className="font-display text-3xl font-bold">
                             {displayPrice}
-                            {globalTier === "saas" && (
+                            {cardTier === "saas" && (
                               <span className="ml-1 text-sm font-normal text-[#52525B] dark:text-[#A1A1AA]">
                                 / mes
                               </span>

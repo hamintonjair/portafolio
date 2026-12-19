@@ -108,8 +108,24 @@ export function ProductDetailModal({
   onClose,
   onQuoteInForm,
 }: ProductDetailModalProps) {
+  const getTierPrice = (k: LicenseTierKey) =>
+    k === "saas"
+      ? proyecto.precio_saas_cop
+      : k === "install"
+      ? proyecto.precio_instalacion_cop
+      : proyecto.precio_codigo_cop;
+
+  const availableTiers = useMemo(() => {
+    const valid = (["saas", "install", "source"] as LicenseTierKey[]).filter(
+      (k) => getTierPrice(k) > 0
+    );
+    return valid.length > 0 ? valid : (["install", "source"] as LicenseTierKey[]);
+  }, [proyecto.precio_saas_cop, proyecto.precio_instalacion_cop, proyecto.precio_codigo_cop]);
+
   const [activeTab, setActiveTab] = useState<ModalTab>("modulos");
-  const [tier, setTier] = useState<LicenseTierKey>(initialTier);
+  const [tier, setTier] = useState<LicenseTierKey>(() =>
+    availableTiers.includes(initialTier) ? initialTier : availableTiers[0]
+  );
   const [zoomImage, setZoomImage] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
 
@@ -149,13 +165,6 @@ export function ProductDetailModal({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, zoomImage, hasMultipleImages, images.length]);
-
-  const getTierPrice = (k: LicenseTierKey) =>
-    k === "saas"
-      ? proyecto.precio_saas_cop
-      : k === "install"
-      ? proyecto.precio_instalacion_cop
-      : proyecto.precio_codigo_cop;
 
   const activeLicense = LICENSE_DETAILS[tier];
   const formattedPrice = formatPrice(getTierPrice(tier), currency, tasaUsdCop);
@@ -470,8 +479,16 @@ export function ProductDetailModal({
                 qué incluye exactamente y actualizar tu cotización:
               </p>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                {(["saas", "install", "source"] as LicenseTierKey[]).map((k) => {
+              <div
+                className={`grid gap-3 ${
+                  availableTiers.length === 1
+                    ? "sm:grid-cols-1"
+                    : availableTiers.length === 2
+                    ? "sm:grid-cols-2"
+                    : "sm:grid-cols-3"
+                }`}
+              >
+                {availableTiers.map((k) => {
                   const meta = LICENSE_DETAILS[k];
                   const active = tier === k;
                   return (
