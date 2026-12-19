@@ -24,6 +24,7 @@ export interface ProyectoRow {
   titulo: string;
   descripcion: string;
   imagen: string;
+  galeria?: string[];
   url_demo: string;
   anio_desarrollo: number;
   tipo_proyecto: string;

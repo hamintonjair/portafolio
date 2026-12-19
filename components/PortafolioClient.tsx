@@ -15,6 +15,7 @@ import {
   Github,
   GraduationCap,
   HeartPulse,
+  Images,
   Layers,
   Linkedin,
   Lock,
@@ -873,10 +874,18 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
                     )}
 
                     {/* Hover Quick CTA */}
-                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
-                      <span className="rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-                        {p.tipo_proyecto}
-                      </span>
+                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
+                          {p.tipo_proyecto}
+                        </span>
+                        {Array.isArray(p.galeria) && p.galeria.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                            <Images className="h-3 w-3 text-[#F05A37]" />
+                            {p.galeria.length + 1} fotos
+                          </span>
+                        )}
+                      </div>
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#F05A37] px-3 py-1.5 text-xs font-bold text-white opacity-90 shadow-lg transition group-hover:opacity-100">
                         <Eye className="h-3.5 w-3.5" />
                         Ver qué ofrece

@@ -3,12 +3,15 @@
 import {
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Code2,
   ExternalLink,
   FileText,
   Github,
+  Images,
   Layers,
   Maximize2,
   MessageCircle,
@@ -21,7 +24,7 @@ import {
   X,
   Youtube,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import {
   CurrencyCode,
@@ -108,12 +111,34 @@ export function ProductDetailModal({
   const [activeTab, setActiveTab] = useState<ModalTab>("modulos");
   const [tier, setTier] = useState<LicenseTierKey>(initialTier);
   const [zoomImage, setZoomImage] = useState(false);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+
+  const images = useMemo(() => {
+    const extra = Array.isArray(proyecto.galeria) ? proyecto.galeria : [];
+    const list = [proyecto.imagen, ...extra]
+      .map((u) => (u || "").trim())
+      .filter(Boolean);
+    const unique = Array.from(new Set(list));
+    return unique.length > 0 ? unique : ["/mockups/pos-venta-v2.png"];
+  }, [proyecto.imagen, proyecto.galeria]);
+
+  const currentImage = images[activeImgIdx] || images[0];
+  const hasMultipleImages = images.length > 1;
+
+  const prevImage = () =>
+    setActiveImgIdx((i) => (i - 1 + images.length) % images.length);
+  const nextImage = () =>
+    setActiveImgIdx((i) => (i + 1) % images.length);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (zoomImage) setZoomImage(false);
         else onClose();
+      } else if (hasMultipleImages && e.key === "ArrowLeft") {
+        setActiveImgIdx((i) => (i - 1 + images.length) % images.length);
+      } else if (hasMultipleImages && e.key === "ArrowRight") {
+        setActiveImgIdx((i) => (i + 1) % images.length);
       }
     };
     const prevOverflow = document.body.style.overflow;
@@ -123,7 +148,7 @@ export function ProductDetailModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [onClose, zoomImage]);
+  }, [onClose, zoomImage, hasMultipleImages, images.length]);
 
   const getTierPrice = (k: LicenseTierKey) =>
     k === "saas"
@@ -156,17 +181,38 @@ export function ProductDetailModal({
         className="relative flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#E4E4E7] bg-white shadow-2xl dark:border-[#23232A] dark:bg-[#0F0F12]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Hero Image & Close */}
-        <div className="relative h-52 shrink-0 overflow-hidden border-b border-[#E4E4E7] bg-[#09090D] dark:border-[#23232A] sm:h-64">
+        {/* Top Hero Image Carousel & Close */}
+        <div className="relative h-56 shrink-0 overflow-hidden border-b border-[#E4E4E7] bg-[#09090D] dark:border-[#23232A] sm:h-72">
           <img
-            src={proyecto.imagen || "/mockups/pos-venta-v2.png"}
-            alt={proyecto.titulo}
-            className="h-full w-full object-cover"
+            src={currentImage}
+            alt={`${proyecto.titulo} — captura ${activeImgIdx + 1}`}
+            className="h-full w-full object-cover transition-all duration-300"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20" />
+
+          {hasMultipleImages && (
+            <>
+              <button
+                type="button"
+                onClick={prevImage}
+                className="absolute left-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition hover:bg-[#F05A37]"
+                aria-label="Imagen anterior"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={nextImage}
+                className="absolute right-3 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition hover:bg-[#F05A37]"
+                aria-label="Siguiente imagen"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
 
           {/* Top badges */}
-          <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2 pr-20">
+          <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2 pr-28">
             <span className="rounded-lg bg-black/75 px-2.5 py-1 font-display text-xs font-bold uppercase tracking-wider text-white backdrop-blur-sm">
               {proyecto.categoria}
             </span>
@@ -182,6 +228,12 @@ export function ProductDetailModal({
 
           {/* Top-right controls */}
           <div className="absolute right-4 top-4 flex items-center gap-2">
+            {hasMultipleImages && (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-black/65 px-2.5 py-1.5 font-display text-xs font-bold text-white backdrop-blur-sm">
+                <Images className="h-3.5 w-3.5 text-[#F05A37]" />
+                {activeImgIdx + 1} / {images.length}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setZoomImage(true)}
@@ -246,6 +298,30 @@ export function ProductDetailModal({
             </div>
           </div>
         </div>
+
+        {/* Clickable Gallery Thumbnail Strip */}
+        {hasMultipleImages && (
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-[#E4E4E7] bg-[#F4F4F6] px-4 py-2 dark:border-[#23232A] dark:bg-[#0B0B0E] sm:px-6">
+            {images.map((img, idx) => (
+              <button
+                key={`${img}-${idx}`}
+                type="button"
+                onClick={() => setActiveImgIdx(idx)}
+                className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                  idx === activeImgIdx
+                    ? "border-[#F05A37] ring-2 ring-[#F05A37]/30"
+                    : "border-transparent opacity-65 hover:opacity-100"
+                }`}
+              >
+                <img
+                  src={img}
+                  alt={`Miniatura ${idx + 1}`}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Modal Interactive Navigation Tabs */}
         <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[#E4E4E7] bg-[#F8F8FA] px-4 py-2.5 dark:border-[#23232A] dark:bg-[#08080A] sm:px-6">
@@ -589,11 +665,41 @@ export function ProductDetailModal({
           >
             <X className="h-5 w-5" />
           </button>
+          {hasMultipleImages && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  prevImage();
+                }}
+                className="absolute left-4 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-[#F05A37]"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nextImage();
+                }}
+                className="absolute right-4 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-[#F05A37]"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </>
+          )}
           <img
-            src={proyecto.imagen || "/mockups/pos-venta-v2.png"}
+            src={currentImage}
             alt={proyecto.titulo}
-            className="max-h-[90vh] max-w-[94vw] rounded-2xl border border-white/15 object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-2xl border border-white/15 object-contain shadow-2xl"
           />
+          {hasMultipleImages && (
+            <span className="absolute bottom-5 rounded-full bg-black/75 px-3.5 py-1.5 font-display text-xs font-bold text-white">
+              Captura {activeImgIdx + 1} de {images.length}
+            </span>
+          )}
         </div>
       )}
     </div>

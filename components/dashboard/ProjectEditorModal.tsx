@@ -1,6 +1,6 @@
 "use client";
 
-import { Save, Upload, X } from "lucide-react";
+import { Images, Plus, Save, Star, Trash2, Upload, X } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ProyectoRow } from "@/lib/types";
@@ -13,9 +13,11 @@ interface ProjectEditorModalProps {
 }
 
 const CATEGORIES = [
-  "Gobierno & Gestión",
   "Comercio & POS",
   "Salud & Bienestar",
+  "Servicios & Logística",
+  "Gobierno & Gestión",
+  "Educación & Gestión",
   "Servicios & Técnico",
 ];
 
@@ -32,10 +34,75 @@ export function ProjectEditorModal({
       : ""
   );
   const [uploading, setUploading] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!form) return null;
+
+  const galeria: string[] = Array.isArray(form.galeria) ? form.galeria : [];
+
+  const handleGalleryUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingGallery(true);
+    setError(null);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files)) {
+        const ext = file.name.split(".").pop() || "png";
+        const filePath = `proyectos/galeria/${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("portafolio-media")
+          .upload(filePath, file, { upsert: true });
+        if (upErr) {
+          setError(`Error subiendo ${file.name}: ${upErr.message}`);
+          continue;
+        }
+        const { data } = supabase.storage
+          .from("portafolio-media")
+          .getPublicUrl(filePath);
+        uploadedUrls.push(data.publicUrl);
+      }
+      if (uploadedUrls.length > 0) {
+        setForm({
+          ...form,
+          galeria: [...galeria, ...uploadedUrls],
+        });
+      }
+    } finally {
+      setUploadingGallery(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const url = galleryUrlInput.trim();
+    if (!url) return;
+    if (!galeria.includes(url)) {
+      setForm({ ...form, galeria: [...galeria, url] });
+    }
+    setGalleryUrlInput("");
+  };
+
+  const handleRemoveGalleryItem = (idx: number) => {
+    setForm({
+      ...form,
+      galeria: galeria.filter((_, i) => i !== idx),
+    });
+  };
+
+  const handleSetAsCover = (url: string) => {
+    const prevCover = form.imagen.trim();
+    const nextGallery = galeria.filter((g) => g !== url);
+    if (prevCover && prevCover !== url && !nextGallery.includes(prevCover)) {
+      nextGallery.unshift(prevCover);
+    }
+    setForm({ ...form, imagen: url, galeria: nextGallery });
+  };
 
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,6 +154,7 @@ export function ProjectEditorModal({
       titulo: form.titulo.trim(),
       descripcion: form.descripcion.trim(),
       imagen: form.imagen.trim(),
+      galeria: galeria.map((u) => u.trim()).filter(Boolean),
       url_demo: form.url_demo.trim(),
       anio_desarrollo: Number(form.anio_desarrollo) || 2026,
       tipo_proyecto: form.tipo_proyecto.trim() || "Web / SaaS",
@@ -190,6 +258,94 @@ export function ProjectEditorModal({
                 />
               </label>
             </div>
+          </div>
+
+          {/* Multi-image Gallery Upload */}
+          <div className="space-y-3 rounded-2xl border border-[#E4E4E7] bg-[#F8F8FA] p-4 dark:border-[#23232A] dark:bg-[#141419]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-1.5 font-display text-xs uppercase tracking-wider text-[#52525B] dark:text-[#A1A1AA]">
+                <Images className="h-3.5 w-3.5 text-[#F05A37]" />
+                Galería de capturas adicionales ({galeria.length})
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#F05A37]/40 bg-[#F05A37]/15 px-3 py-1.5 text-xs font-semibold text-[#F05A37] hover:bg-[#F05A37] hover:text-white dark:text-white">
+                <Upload className="h-3.5 w-3.5" />
+                {uploadingGallery
+                  ? "Subiendo capturas..."
+                  : "Subir varias imágenes"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleGalleryUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={galleryUrlInput}
+                onChange={(e) => setGalleryUrlInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddGalleryUrl();
+                  }
+                }}
+                placeholder="O pega una URL de imagen y pulsa Agregar..."
+                className="flex-1 rounded-xl border border-[#E4E4E7] bg-white px-3 py-2 text-[#09090B] outline-none focus:border-[#F05A37] dark:border-[#23232A] dark:bg-[#08080A] dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddGalleryUrl}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#E4E4E7] bg-white px-3 py-2 font-semibold hover:border-[#F05A37] dark:border-[#23232A] dark:bg-[#16161B]"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#F05A37]" />
+                Agregar
+              </button>
+            </div>
+
+            {galeria.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {galeria.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="group relative overflow-hidden rounded-xl border border-[#E4E4E7] bg-[#09090D] dark:border-[#23232A]"
+                  >
+                    <img
+                      src={url}
+                      alt={`Captura ${idx + 1}`}
+                      className="h-20 w-full object-cover"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/65 opacity-0 transition group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => handleSetAsCover(url)}
+                        title="Usar como portada principal"
+                        className="rounded-lg bg-[#F05A37] p-1.5 text-white hover:bg-[#ff6d4a]"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveGalleryItem(idx)}
+                        title="Quitar de la galería"
+                        className="rounded-lg bg-[#D92B2B] p-1.5 text-white hover:bg-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#71717A]">
+                Puedes seleccionar varias capturas a la vez (login, dashboard,
+                POS, reportes). Se mostrarán como carrusel interactivo en la
+                ficha pública del producto.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
