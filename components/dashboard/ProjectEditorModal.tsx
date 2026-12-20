@@ -417,14 +417,14 @@ export function ProjectEditorModal({
               </div>
               <div>
                 <label className="text-[#52525B] dark:text-[#A1A1AA]">
-                  Badge
+                  Etiqueta (Badge)
                 </label>
                 <input
                   value={form.destacado}
                   onChange={(e) =>
                     setForm({ ...form, destacado: e.target.value })
                   }
-                  placeholder="Estrella"
+                  placeholder="Ej: Popular, Nuevo"
                   className={`${inputCls} text-sm`}
                 />
               </div>

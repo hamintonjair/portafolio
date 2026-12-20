@@ -18,6 +18,7 @@ import {
   Save,
   Search,
   Shield,
+  Star,
   Sun,
   Trash2,
   Upload,
@@ -28,7 +29,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { ProjectEditorModal } from "@/components/dashboard/ProjectEditorModal";
 import { formatPrice } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
-import { MensajeContactoRow, PerfilRow, ProyectoRow } from "@/lib/types";
+import { MensajeContactoRow, PerfilRow, ProyectoRow, ResenaRow } from "@/lib/types";
 
 const PROJECTS_PER_PAGE = 5;
 const MESSAGES_PER_PAGE = 6;
@@ -64,12 +65,13 @@ export default function DashboardPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [tab, setTab] = useState<"proyectos" | "perfil" | "mensajes">(
+  const [tab, setTab] = useState<"proyectos" | "perfil" | "mensajes" | "resenas">(
     "proyectos"
   );
   const [perfil, setPerfil] = useState<PerfilRow | null>(null);
   const [proyectos, setProyectos] = useState<ProyectoRow[]>([]);
   const [mensajes, setMensajes] = useState<MensajeContactoRow[]>([]);
+  const [resenas, setResenas] = useState<ResenaRow[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Projects pagination & filter
@@ -117,17 +119,47 @@ export default function DashboardPage() {
   };
 
   const loadAll = async () => {
-    const [pRes, prRes, mRes] = await Promise.all([
+    const [pRes, prRes, mRes, rRes] = await Promise.all([
       supabase.from("perfil").select("*").limit(1).maybeSingle(),
       supabase.from("proyectos").select("*").order("orden", { ascending: true }),
       supabase
         .from("mensajes_contacto")
         .select("*")
         .order("created_at", { ascending: false }),
+      supabase
+        .from("resenas")
+        .select("*")
+        .order("created_at", { ascending: false }),
     ]);
     if (pRes.data) setPerfil(pRes.data as PerfilRow);
     if (prRes.data) setProyectos(prRes.data as ProyectoRow[]);
     if (mRes.data) setMensajes(mRes.data as MensajeContactoRow[]);
+    if (rRes.data) setResenas(rRes.data as ResenaRow[]);
+  };
+
+  const toggleResenaAprobada = async (r: ResenaRow) => {
+    const next = !r.aprobado;
+    const { error } = await supabase
+      .from("resenas")
+      .update({ aprobado: next })
+      .eq("id", r.id);
+    if (!error) {
+      setResenas((prev) =>
+        prev.map((x) => (x.id === r.id ? { ...x, aprobado: next } : x))
+      );
+      setFeedback(
+        next ? "Reseña visible en el portafolio." : "Reseña ocultada."
+      );
+    }
+  };
+
+  const deleteResena = async (r: ResenaRow) => {
+    if (!confirm(`¿Eliminar la reseña de "${r.nombre}"?`)) return;
+    const { error } = await supabase.from("resenas").delete().eq("id", r.id);
+    if (!error) {
+      setResenas((prev) => prev.filter((x) => x.id !== r.id));
+      setFeedback("Reseña eliminada.");
+    }
   };
 
   useEffect(() => {
@@ -564,6 +596,18 @@ export default function DashboardPage() {
                 {unreadCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("resenas")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold uppercase tracking-wider ${
+              tab === "resenas"
+                ? "bg-[#F05A37] text-white shadow-sm"
+                : "border border-[#E4E4E7] bg-white text-[#52525B] hover:text-[#09090B] dark:border-[#23232A] dark:bg-[#0F0F12] dark:text-[#A1A1AA] dark:hover:text-white"
+            }`}
+          >
+            <Star className="h-4 w-4" />
+            Reseñas ({resenas.length})
           </button>
         </div>
 
@@ -1188,6 +1232,84 @@ export default function DashboardPage() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 4: RESEÑAS */}
+        {tab === "resenas" && (
+          <div className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-lg font-bold">
+                Calificaciones y Comentarios de Clientes ({resenas.length})
+              </h2>
+            </div>
+
+            {resenas.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D4D4D8] bg-white p-10 text-center text-xs text-[#71717A] dark:border-[#23232A] dark:bg-[#0F0F12]">
+                Aún no hay reseñas registradas.
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {resenas.map((r) => {
+                  const proj = proyectos.find((p) => p.id === r.proyecto_id);
+                  return (
+                    <div
+                      key={r.id}
+                      className="rounded-2xl border border-[#E4E4E7] bg-white p-4 shadow-sm dark:border-[#23232A] dark:bg-[#0F0F12]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold">{r.nombre}</span>
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              {r.calificacion}/5
+                            </span>
+                            {proj && (
+                              <span className="rounded-lg bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-semibold text-[#52525B] dark:bg-[#18181F] dark:text-[#A1A1AA]">
+                                {proj.titulo}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                r.aprobado
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
+                              }`}
+                            >
+                              {r.aprobado ? "Visible" : "Oculta"}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-xs leading-relaxed text-[#27272A] dark:text-[#E4E4E7]">
+                            {r.comentario}
+                          </p>
+                          <p className="mt-1.5 text-[11px] text-[#71717A]">
+                            {new Date(r.created_at).toLocaleString("es-CO")}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleResenaAprobada(r)}
+                            className="rounded-lg border border-[#E4E4E7] px-3 py-1.5 text-xs font-semibold hover:border-[#F05A37] dark:border-[#23232A]"
+                          >
+                            {r.aprobado ? "Ocultar" : "Mostrar"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteResena(r)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-500 hover:text-white dark:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

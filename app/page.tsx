@@ -1,6 +1,6 @@
 import { PortafolioClient } from "@/components/PortafolioClient";
 import { supabase } from "@/lib/supabase";
-import { PerfilRow, ProyectoRow } from "@/lib/types";
+import { PerfilRow, ProjectRatingSummary, ProyectoRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +24,46 @@ const FALLBACK_PERFIL: PerfilRow = {
 };
 
 export default async function HomePage() {
-  const [{ data: perfilData }, { data: proyectosData }] = await Promise.all([
-    supabase.from("perfil").select("*").limit(1).maybeSingle(),
-    supabase
-      .from("proyectos")
-      .select("*")
-      .eq("activo", true)
-      .order("orden", { ascending: true }),
-  ]);
+  const [{ data: perfilData }, { data: proyectosData }, { data: resenasData }] =
+    await Promise.all([
+      supabase.from("perfil").select("*").limit(1).maybeSingle(),
+      supabase
+        .from("proyectos")
+        .select("*")
+        .eq("activo", true)
+        .order("orden", { ascending: true }),
+      supabase
+        .from("resenas")
+        .select("proyecto_id, calificacion")
+        .eq("aprobado", true),
+    ]);
 
   const perfil: PerfilRow = (perfilData as PerfilRow | null) || FALLBACK_PERFIL;
   const proyectos: ProyectoRow[] = Array.isArray(proyectosData)
     ? (proyectosData as ProyectoRow[])
     : [];
 
-  return <PortafolioClient perfil={perfil} proyectos={proyectos} />;
+  const initialRatings: Record<number, ProjectRatingSummary> = {};
+  if (Array.isArray(resenasData)) {
+    const sums: Record<number, { total: number; count: number }> = {};
+    for (const r of resenasData as { proyecto_id: number; calificacion: number }[]) {
+      if (!sums[r.proyecto_id]) sums[r.proyecto_id] = { total: 0, count: 0 };
+      sums[r.proyecto_id].total += Number(r.calificacion) || 0;
+      sums[r.proyecto_id].count += 1;
+    }
+    for (const [pid, s] of Object.entries(sums)) {
+      initialRatings[Number(pid)] = {
+        avg: Number((s.total / s.count).toFixed(1)),
+        count: s.count,
+      };
+    }
+  }
+
+  return (
+    <PortafolioClient
+      perfil={perfil}
+      proyectos={proyectos}
+      initialRatings={initialRatings}
+    />
+  );
 }

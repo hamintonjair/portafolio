@@ -16,32 +16,38 @@ import {
   MessageCircle,
   PlayCircle,
   Rocket,
+  Send,
   Server,
   ShieldCheck,
   Sparkles,
+  Star,
   Users,
   X,
   Youtube,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import {
   CurrencyCode,
   LicenseTierKey,
+  ProjectRatingSummary,
   ProyectoRow,
+  ResenaRow,
 } from "@/lib/types";
+
+export type ModalTab = "modulos" | "licencias" | "entrega" | "resenas";
 
 interface ProductDetailModalProps {
   proyecto: ProyectoRow;
   initialTier: LicenseTierKey;
+  initialTab?: ModalTab;
   currency: CurrencyCode;
   tasaUsdCop: number;
   waLink: (text: string) => string;
   onClose: () => void;
   onQuoteInForm: (proyectoTitulo: string, modalidadLabel: string) => void;
+  onRatingUpdated?: (proyectoId: number, summary: ProjectRatingSummary) => void;
 }
-
-type ModalTab = "modulos" | "licencias" | "entrega";
 
 export const LICENSE_DETAILS: Record<
   LicenseTierKey,
@@ -101,11 +107,13 @@ export const LICENSE_DETAILS: Record<
 export function ProductDetailModal({
   proyecto,
   initialTier,
+  initialTab = "modulos",
   currency,
   tasaUsdCop,
   waLink,
   onClose,
   onQuoteInForm,
+  onRatingUpdated,
 }: ProductDetailModalProps) {
   const getTierPrice = (k: LicenseTierKey) =>
     k === "saas"
@@ -121,12 +129,113 @@ export function ProductDetailModal({
     return valid.length > 0 ? valid : (["install", "source"] as LicenseTierKey[]);
   }, [proyecto.precio_saas_cop, proyecto.precio_instalacion_cop, proyecto.precio_codigo_cop]);
 
-  const [activeTab, setActiveTab] = useState<ModalTab>("modulos");
+  const [activeTab, setActiveTab] = useState<ModalTab>(initialTab);
   const [tier, setTier] = useState<LicenseTierKey>(() =>
     availableTiers.includes(initialTier) ? initialTier : availableTiers[0]
   );
   const [zoomImage, setZoomImage] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+
+  // Reviews state
+  const [resenas, setResenas] = useState<ResenaRow[]>([]);
+  const [loadingResenas, setLoadingResenas] = useState(false);
+  const [revNombre, setRevNombre] = useState("");
+  const [revRating, setRevRating] = useState(5);
+  const [revHover, setRevHover] = useState(0);
+  const [revComentario, setRevComentario] = useState("");
+  const [sendingRev, setSendingRev] = useState(false);
+  const [revFeedback, setRevFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingResenas(true);
+    fetch(`/api/resenas?proyecto_id=${proyecto.id}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.resenas)) {
+          setResenas(data.resenas);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingResenas(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [proyecto.id]);
+
+  const ratingSummary = useMemo<ProjectRatingSummary>(() => {
+    if (resenas.length === 0) return { avg: 0, count: 0 };
+    const total = resenas.reduce((acc, r) => acc + (Number(r.calificacion) || 0), 0);
+    return {
+      avg: Number((total / resenas.length).toFixed(1)),
+      count: resenas.length,
+    };
+  }, [resenas]);
+
+  const handleSubmitResena = async (e: FormEvent) => {
+    e.preventDefault();
+    setRevFeedback(null);
+    setSendingRev(true);
+    try {
+      const res = await fetch("/api/resenas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          proyecto_id: proyecto.id,
+          nombre: revNombre,
+          calificacion: revRating,
+          comentario: revComentario,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setRevFeedback({
+          type: "err",
+          text: data.error || "No se pudo publicar tu reseña.",
+        });
+        return;
+      }
+      const nextList = [data.resena as ResenaRow, ...resenas];
+      setResenas(nextList);
+      setRevNombre("");
+      setRevRating(5);
+      setRevComentario("");
+      setRevFeedback({
+        type: "ok",
+        text: "¡Gracias por tu calificación! Tu comentario ya está visible.",
+      });
+      if (onRatingUpdated) {
+        const total = nextList.reduce(
+          (acc, r) => acc + (Number(r.calificacion) || 0),
+          0
+        );
+        onRatingUpdated(proyecto.id, {
+          avg: Number((total / nextList.length).toFixed(1)),
+          count: nextList.length,
+        });
+      }
+    } catch {
+      setRevFeedback({
+        type: "err",
+        text: "Error de conexión al enviar tu reseña.",
+      });
+    } finally {
+      setSendingRev(false);
+    }
+  };
+
+  const RATING_LABELS: Record<number, string> = {
+    1: "Malo",
+    2: "Regular",
+    3: "Bueno",
+    4: "Muy bueno",
+    5: "Excelente",
+  };
 
   const images = useMemo(() => {
     const extra = Array.isArray(proyecto.galeria) ? proyecto.galeria : [];
@@ -347,6 +456,14 @@ export function ProductDetailModal({
               id: "entrega" as ModalTab,
               label: "Entrega y Garantía",
               icon: <ShieldCheck className="h-4 w-4" />,
+            },
+            {
+              id: "resenas" as ModalTab,
+              label:
+                ratingSummary.count > 0
+                  ? `Reseñas (${ratingSummary.count})`
+                  : "Calificar y Opinar",
+              icon: <Star className="h-4 w-4" />,
             },
           ].map((tab) => {
             const active = activeTab === tab.id;
@@ -607,6 +724,197 @@ export function ProductDetailModal({
                   podemos agregar reportes especiales, integración con WhatsApp,
                   automatizaciones o módulos propios de tu negocio.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "resenas" && (
+            <div className="space-y-6">
+              {/* Rating summary banner */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E4E7] bg-[#F8F8FA] p-4 dark:border-[#23232A] dark:bg-[#141418]">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    <span className="font-display text-2xl font-bold leading-none">
+                      {ratingSummary.count > 0 ? ratingSummary.avg.toFixed(1) : "—"}
+                    </span>
+                    <span className="text-[10px] font-semibold opacity-80">
+                      de 5.0
+                    </span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`h-4 w-4 ${
+                            s <= Math.round(ratingSummary.avg)
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-[#D4D4D8] dark:text-[#3F3F46]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-1 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                      {ratingSummary.count > 0
+                        ? `Basado en ${ratingSummary.count} ${
+                            ratingSummary.count === 1
+                              ? "calificación verificada"
+                              : "calificaciones de clientes"
+                          }`
+                        : "Sé el primero en calificar este software"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Leave a review form */}
+              <form
+                onSubmit={handleSubmitResena}
+                className="space-y-4 rounded-2xl border border-[#E4E4E7] bg-white p-4 dark:border-[#23232A] dark:bg-[#141418]"
+              >
+                <h4 className="font-heading text-sm font-bold">
+                  Deja tu calificación y comentario
+                </h4>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                    Tu calificación *
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((s) => {
+                      const active = s <= (revHover || revRating);
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onMouseEnter={() => setRevHover(s)}
+                          onMouseLeave={() => setRevHover(0)}
+                          onClick={() => setRevRating(s)}
+                          className="p-0.5 transition-transform hover:scale-110"
+                          aria-label={`${s} estrellas`}
+                        >
+                          <Star
+                            className={`h-7 w-7 ${
+                              active
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-[#D4D4D8] dark:text-[#3F3F46]"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                    <span className="ml-2 rounded-lg bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                      {RATING_LABELS[revHover || revRating]}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                    Tu nombre o empresa *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={revNombre}
+                    onChange={(e) => setRevNombre(e.target.value)}
+                    placeholder="Ej: Carlos Pérez — Papelería Central"
+                    className="mt-1 w-full rounded-xl border border-[#E4E4E7] bg-[#F8F8FA] px-3.5 py-2.5 text-xs outline-none focus:border-[#F05A37] dark:border-[#23232A] dark:bg-[#08080A] dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                    Tu comentario *
+                  </label>
+                  <textarea
+                    required
+                    minLength={5}
+                    maxLength={800}
+                    rows={3}
+                    value={revComentario}
+                    onChange={(e) => setRevComentario(e.target.value)}
+                    placeholder="Cuéntanos qué te pareció la demo, el diseño o la funcionalidad del sistema..."
+                    className="mt-1 w-full rounded-xl border border-[#E4E4E7] bg-[#F8F8FA] px-3.5 py-2.5 text-xs outline-none focus:border-[#F05A37] dark:border-[#23232A] dark:bg-[#08080A] dark:text-white"
+                  />
+                </div>
+
+                {revFeedback && (
+                  <div
+                    className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
+                      revFeedback.type === "ok"
+                        ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                    }`}
+                  >
+                    {revFeedback.text}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={sendingRev}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#F05A37] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#ff6d4a] disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {sendingRev ? "Publicando..." : "Publicar reseña"}
+                </button>
+              </form>
+
+              {/* Reviews list */}
+              <div className="space-y-3">
+                <h4 className="font-display text-xs font-bold uppercase tracking-wider text-[#52525B] dark:text-[#A1A1AA]">
+                  Comentarios de clientes ({resenas.length})
+                </h4>
+                {loadingResenas ? (
+                  <p className="text-xs text-[#71717A]">Cargando reseñas...</p>
+                ) : resenas.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#D4D4D8] p-6 text-center text-xs text-[#71717A] dark:border-[#23232A]">
+                    Aún no hay comentarios para este sistema. ¡Anímate a dejar el primero!
+                  </div>
+                ) : (
+                  resenas.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-[#E4E4E7] bg-[#F8F8FA] p-4 dark:border-[#23232A] dark:bg-[#141418]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F05A37]/15 font-display text-xs font-bold uppercase text-[#F05A37]">
+                            {rev.nombre.charAt(0)}
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold">{rev.nombre}</p>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`h-3 w-3 ${
+                                    s <= rev.calificacion
+                                      ? "fill-amber-400 text-amber-400"
+                                      : "text-[#D4D4D8] dark:text-[#3F3F46]"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] text-[#71717A]">
+                          {new Date(rev.created_at).toLocaleDateString("es-CO", {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </span>
+                      </div>
+                      <p className="mt-2.5 text-xs leading-relaxed text-[#27272A] dark:text-[#E4E4E7]">
+                        {rev.comentario}
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

@@ -53,3 +53,18 @@ export interface MensajeContactoRow {
   leido: boolean;
   created_at: string;
 }
+
+export interface ResenaRow {
+  id: number;
+  proyecto_id: number;
+  nombre: string;
+  calificacion: number;
+  comentario: string;
+  aprobado: boolean;
+  created_at: string;
+}
+
+export interface ProjectRatingSummary {
+  avg: number;
+  count: number;
+}

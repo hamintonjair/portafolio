@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Sun,
   Wrench,
   X,
@@ -43,16 +44,19 @@ import {
   CurrencyCode,
   LicenseTierKey,
   PerfilRow,
+  ProjectRatingSummary,
   ProyectoRow,
 } from "@/lib/types";
 import {
   LICENSE_DETAILS,
+  ModalTab,
   ProductDetailModal,
 } from "./ProductDetailModal";
 
 interface PortafolioClientProps {
   perfil: PerfilRow;
   proyectos: ProyectoRow[];
+  initialRatings?: Record<number, ProjectRatingSummary>;
 }
 
 type SortKey = "orden" | "price_asc" | "price_desc" | "az";
@@ -105,7 +109,11 @@ const FAQS = [
   },
 ];
 
-export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
+export function PortafolioClient({
+  perfil,
+  proyectos,
+  initialRatings = {},
+}: PortafolioClientProps) {
   const [currency, setCurrency] = useState<CurrencyCode>("COP");
   const [isDark, setIsDark] = useState(false);
   const [globalTier, setGlobalTier] = useState<LicenseTierKey>("saas");
@@ -115,7 +123,16 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
   const [sortBy, setSortBy] = useState<SortKey>("orden");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ProyectoRow | null>(null);
+  const [selectedInitialTab, setSelectedInitialTab] =
+    useState<ModalTab>("modulos");
+  const [ratingsMap, setRatingsMap] =
+    useState<Record<number, ProjectRatingSummary>>(initialRatings);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  const openProjectModal = (p: ProyectoRow, tab: ModalTab = "modulos") => {
+    setSelectedInitialTab(tab);
+    setSelected(p);
+  };
 
   // Contact form state
   const [form, setForm] = useState({
@@ -913,7 +930,7 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <h3
-                          onClick={() => setSelected(p)}
+                          onClick={() => openProjectModal(p, "modulos")}
                           className="cursor-pointer font-heading text-xl font-bold leading-snug transition group-hover:text-[#F05A37] sm:text-2xl"
                         >
                           {p.titulo}
@@ -921,6 +938,27 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
                         <span className="shrink-0 rounded-md bg-[#F4F4F5] px-2 py-0.5 font-display text-xs font-bold text-[#71717A] dark:bg-[#18181F] dark:text-[#A1A1AA]">
                           {p.anio_desarrollo}
                         </span>
+                      </div>
+
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openProjectModal(p, "resenas")}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+                        >
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          {ratingsMap[p.id] && ratingsMap[p.id].count > 0 ? (
+                            <>
+                              <span>{ratingsMap[p.id].avg.toFixed(1)}</span>
+                              <span className="font-normal opacity-80">
+                                ({ratingsMap[p.id].count}{" "}
+                                {ratingsMap[p.id].count === 1 ? "reseña" : "reseñas"})
+                              </span>
+                            </>
+                          ) : (
+                            <span>Calificar y opinar</span>
+                          )}
+                        </button>
                       </div>
 
                       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#52525B] dark:text-[#A1A1AA]">
@@ -1323,11 +1361,15 @@ export function PortafolioClient({ perfil, proyectos }: PortafolioClientProps) {
         <ProductDetailModal
           proyecto={selected}
           initialTier={globalTier}
+          initialTab={selectedInitialTab}
           currency={currency}
           tasaUsdCop={perfil.tasa_usd_cop}
           waLink={waLink}
           onClose={() => setSelected(null)}
           onQuoteInForm={handleQuoteFromModal}
+          onRatingUpdated={(pid, summary) =>
+            setRatingsMap((prev) => ({ ...prev, [pid]: summary }))
+          }
         />
       )}
     </div>
